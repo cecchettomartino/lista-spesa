@@ -1,0 +1,6 @@
+# Mai caricare dati personali: i salvataggi restano sul telefono
+*.json
+!manifest.webmanifest
+*.txt
+.DS_Store
+node_modules/
