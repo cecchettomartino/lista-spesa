@@ -89,6 +89,20 @@ const vecchio = {
   await A.click('.storebar [data-act="cardShow"]');
   if (!(await A.isVisible('#cardview svg'))) fail('la tessera a tutto schermo non mostra il codice');
   if (!(await A.textContent('#cardview')).includes('4006381333931')) fail('la tessera non mostra il numero');
+  { // trascinamento verticale: la tessera segue il dito e al rilascio torna al centro
+    const y0 = async () => (await A.$eval('#cv-main .cv-code', e => e.getBoundingClientRect().top));
+    const base = await y0();
+    await A.mouse.move(200, 700); await A.mouse.down(); await A.mouse.move(200, 600, { steps: 5 }); await A.mouse.move(200, 100, { steps: 5 });
+    const su = await y0();
+    if (!(su < base - 100)) fail('la tessera non sale col trascinamento: ' + base + ' -> ' + su);
+    if (su < (await A.$eval('.cv-top', e => e.getBoundingClientRect().bottom)) - 1) fail('la tessera finisce sotto l intestazione');
+    await A.mouse.move(200, 1390, { steps: 10 });
+    const giu = await y0();
+    if (!(giu > base + 100)) fail('la tessera non scende col trascinamento');
+    if ((await A.$eval('#cv-main .cv-num', e => e.getBoundingClientRect().bottom)) > 1400) fail('la tessera esce dallo schermo');
+    await A.mouse.up(); await A.waitForTimeout(500);
+    if (Math.abs((await y0()) - base) > 2) fail('la tessera non torna al centro al rilascio');
+  }
   await A.click('[data-act="cardPhotoView"]'); await A.waitForSelector('#cv-photo img');
   await A.click('[data-act="cardClose"]'); await A.waitForTimeout(150);
   if (await A.isVisible('#cardview')) fail('la tessera non si chiude');

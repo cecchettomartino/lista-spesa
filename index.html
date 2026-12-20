@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>Lista della Spesa 1.1.0</title>
+<title>Lista della Spesa 1.1.1</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: colonna unica mobile-first; corsie come cartelli numerati, barra schede fissa in basso */
@@ -251,6 +251,9 @@ body.text-xl .wrap{zoom:1.25}
 .cv-top strong{flex:1;font-size:20px;text-align:center;overflow-wrap:anywhere}
 .cv-top .icon{color:#000}
 .cv-top .chip{background:#fff;color:#000;border-color:#999}
+.cv-area{flex:1;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
+.cv-area.back{transition:transform .25s ease-out}
+.cv-top{position:relative;z-index:2;background:#fff}
 .cv-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 .cv-code{width:100%;max-width:680px}
 .cv-code.sq{width:min(86vw,60vh)}
@@ -400,7 +403,7 @@ const GRIP='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
 const S={aisles:[],products:{},history:[],items:[],tab:'lista',q:'',pq:'',psort:'freq',hideDone:false,confirmEnd:false,showPaused:false,shop:false,templates:[],tplEdit:null,ready:{a:0,p:0,h:0,c:0}};
-const APP_VERSION='1.1.0';
+const APP_VERSION='1.1.1';
 let db=null, local=true;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1636,7 +1639,7 @@ function renderCards(){
 }
 
 /* --- tessera a tutto schermo --- */
-let cvLock=null, cvStage='code', cvId=null;
+let cvLock=null, cvStage='code', cvId=null, cvHint=false;
 async function lockCard(){try{if(navigator.wakeLock&&!cvLock){const l=await navigator.wakeLock.request('screen');if($('#cardview').hidden||cvLock){l.release();return}cvLock=l;l.addEventListener('release',()=>{if(cvLock===l)cvLock=null})}}catch(e){cvLock=null}}
 function showCard(id){
   const c=cardById(id); if(!c) return;
@@ -1644,10 +1647,11 @@ function showCard(id){
   const svg=c.code?BC.svg(c.code,c.fmt):null, sq=c.fmt==='qr_code';
   $('#cardview').hidden=false;
   $('#cardview').innerHTML=`<div class="cv"><div class="cv-top"><button class="icon" data-act="cardClose" aria-label="Chiudi">${XICON}</button><strong>${esc(c.name)}</strong>${(c.pf||c.pb)?`<button class="chip" data-act="cardPhotoView">Foto</button>`:'<span style="width:40px"></span>'}</div>
-    <div class="cv-main" id="cv-main">${svg?`<div class="cv-code${sq?' sq':''}">${svg}</div>`:(c.code?`<p class="cv-warn">Questo tipo di codice non si può disegnare: usa la foto.</p>`:'')}
+    <div class="cv-area" id="cv-area"><div class="cv-main" id="cv-main">${svg?`<div class="cv-code${sq?' sq':''}">${svg}</div>`:(c.code?`<p class="cv-warn">Questo tipo di codice non si può disegnare: usa la foto.</p>`:'')}
       ${c.code?`<div class="cv-num">${esc(c.code)}</div><small>${esc(BC.label(c.fmt))}</small>`:''}</div>
-    <div class="cv-photo" id="cv-photo" hidden></div></div>`;
+    <div class="cv-photo" id="cv-photo" hidden></div></div></div>`;
   document.body.classList.add('cv-open');
+  if(!cvHint){cvHint=true;toast('Trascina su o giù per avvicinare il codice al lettore')}
   if(!svg&&!c.code&&(c.pf||c.pb)) cardPhotoView();
   history.pushState({cv:1},''); lockCard();
 }
@@ -1655,6 +1659,34 @@ function hideCard(){
   const v=$('#cardview'); v.hidden=true; v.innerHTML=''; document.body.classList.remove('cv-open');
   try{cvLock&&cvLock.release()}catch(e){} cvLock=null; cvId=null;
 }
+/* trascinamento verticale: la tessera segue il dito e al rilascio torna al centro */
+(function(){
+  let st=null;
+  function leafBox(area){
+    const vis=[...area.children].find(e=>!e.hidden); if(!vis) return null;
+    const kids=vis===area.querySelector('#cv-main')?[...vis.children]:[...vis.querySelectorAll('img')];
+    let t=1e9,b=-1e9; kids.forEach(k=>{const r=k.getBoundingClientRect(); if(r.height){t=Math.min(t,r.top);b=Math.max(b,r.bottom)}});
+    return b>t?{t,b}:null;
+  }
+  const cv=$('#cardview');
+  cv.addEventListener('pointerdown',e=>{
+    const area=e.target.closest&&e.target.closest('#cv-area'); if(!area||st||e.button>0) return;
+    const bx=leafBox(area); if(!bx) return;
+    const cur=parseFloat(area.dataset.dy||0), top=cv.querySelector('.cv-top').getBoundingClientRect().bottom;
+    st={id:e.pointerId,y0:e.clientY,area,cur,min:top-(bx.t-cur),max:innerHeight-(bx.b-cur)};
+    area.classList.remove('back'); try{area.setPointerCapture(e.pointerId)}catch(x){}
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.id) return;
+    const dy=Math.max(st.min,Math.min(st.max,st.cur+e.clientY-st.y0));
+    st.area.dataset.dy=dy; st.area.style.transform=`translateY(${dy}px)`;
+  });
+  function end(e){
+    if(!st||e.pointerId!==st.id) return;
+    const a=st.area; st=null; a.classList.add('back'); a.dataset.dy=0; a.style.transform='';
+  }
+  cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+})();
 function closeCard(){ if(history.state&&history.state.cv) history.back(); else hideCard() }
 window.addEventListener('popstate',()=>{ if(!$('#cardview').hidden) hideCard() });
 async function cardPhotoView(){
