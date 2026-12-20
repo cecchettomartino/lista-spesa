@@ -142,6 +142,47 @@ const vecchio = {
   await carica(D, v1); s = await stato(D);
   eq(s.items.find(i => i.pid === 'kiwi').lid, 'main', 'file 1.0.0: le voci vanno nel Principale');
 
+  // 8. (revisione) unire due prodotti aggiorna anche le voci degli altri negozi, e la modifica arriva all'altro telefono
+  const E = await telefono(vecchio), F = await telefono(vecchio);
+  await nuovoNegozio(E, 'Veloce'); await aggiungi(E, 'pane'); await vaiNegozio(E, 'Principale');
+  await carica(F, await invia(E, 'e1.json'));
+  await vai(E, 'prodotti'); await E.click('[data-act="editProduct"][data-id="pane"]');
+  await E.click('.sheet details summary'); await E.selectOption('#p-merge', 'latte'); await E.click('[data-act="mergeAsk"]'); await E.click('[data-act="mergeYes"]'); await E.waitForTimeout(300);
+  s = await stato(E); eq(s.items.filter(i => i.lid !== 'main').map(i => i.pid), ['latte'], 'E: la voce dell\'altro negozio passa al prodotto tenuto');
+  await carica(F, await invia(E, 'e2.json'));
+  s = await stato(F);
+  eq(s.items.filter(i => i.lid !== 'main').map(i => i.pid), ['latte'], 'F: l\'unione arriva anche per le voci degli altri negozi');
+  if (s.products.pane) fail('F: il prodotto unito non deve ricomparire');
+
+  // 9. (revisione) un formato del codice strano nel backup non deve finire come HTML nella scheda della tessera
+  const xss = path.join(TMP, 'xss.json');
+  fs.writeFileSync(xss, JSON.stringify({ ...fb, cards: [{ id: 'cx', name: 'Prova', fmt: 'x"><b id=inj>', code: 'ABC', mod: '2026-03-01T10:00:00.000Z' }], links: {} }));
+  const G = await telefono(); await carica(G, xss);
+  await vai(G, 'tessere'); await G.click('[data-act="cardEdit"][data-id="cx"]');
+  if (await G.$('#inj')) fail('il formato della tessera dal file è stato inserito come HTML');
+  eq((await tessere(G)).cards[0].fmt, 'code_128', 'formato non valido sostituito');
+
+  // 10. (revisione) chiudendo subito la tessera il blocco dello schermo non resta acceso
+  await C.addInitScript(() => {
+    window.__wl = { req: 0, rel: 0 };
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: () => new Promise(r => setTimeout(() => { __wl.req++; const t = new EventTarget(); t.release = () => { __wl.rel++; return Promise.resolve(); }; r(t); }, 300)) } });
+  });
+  await C.reload(); await C.waitForSelector('.storebar [data-act="cardShow"]');
+  await C.click('.storebar [data-act="cardShow"]'); await C.click('[data-act="cardClose"]'); await C.waitForTimeout(600);
+  eq(await C.evaluate(() => [__wl.req, __wl.rel]), [1, 1], 'blocco dello schermo rilasciato dopo la chiusura veloce');
+
+  // 11. (revisione) due tocchi veloci su «Scansiona» non lasciano accesa una seconda fotocamera
+  await C.addInitScript(() => {
+    window.__streams = [];
+    window.BarcodeDetector = class { static async getSupportedFormats() { return ['ean_13']; } async detect() { return []; } };
+    navigator.mediaDevices.getUserMedia = () => new Promise(r => setTimeout(() => { const cv = document.createElement('canvas'); cv.width = 10; cv.height = 10; cv.getContext('2d').fillRect(0, 0, 10, 10); const st = cv.captureStream(5); __streams.push(st); r(st); }, 200));
+  });
+  await C.reload(); await vai(C, 'tessere'); await C.click('.chip[data-act="cardNew"]');
+  await C.evaluate(() => { const b = document.querySelector('[data-act="cardScan"]'); b.click(); b.click(); });
+  await C.waitForTimeout(600);
+  await C.click('[data-act="scanStop"]');
+  eq(await C.evaluate(() => __streams.map(st => st.getTracks().every(t => t.readyState === 'ended'))), [true, true], 'tutte le fotocamere spente dopo «Annulla»');
+
   if (errori.length) fail('errori nella pagina: ' + errori.join(' | '));
   console.log(process.exitCode ? 'Alcuni test sono falliti' : 'Tutti i test superati');
   await b.close(); srv.close();

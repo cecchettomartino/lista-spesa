@@ -666,7 +666,7 @@ function parseImport(text){
   if(d.kind!=='storico') out.items=(Array.isArray(d.items)?d.items:[]).filter(i=>i&&i.pid).map(i=>({...cleanLine(i),id:okId(String(i.id||''))?String(i.id):uid(),checked:!!i.checked,mod:String(i.mod||''),lid:okId(i.lid)?i.lid:MAIN}));
   if(d.kind==='completo'){
     out.stores=Array.isArray(d.stores)?d.stores.filter(x=>x&&okId(x.id)&&x.name).map(x=>({id:x.id,name:String(x.name).slice(0,30),mod:String(x.mod||'')})):null;
-    if(Array.isArray(d.cards)) out.cards=d.cards.filter(c=>c&&okId(c.id)&&c.name).map(c=>{const o={id:c.id,name:String(c.name).slice(0,40),fmt:String(c.fmt||'code_128').slice(0,20),code:String(c.code||'').slice(0,300),mod:String(c.mod||''),createdAt:String(c.createdAt||'')};for(const k of ['pf','pb']) if(typeof c[k]==='string'&&c[k].length<2e6&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(c[k])) o[k]=c[k]; return o});
+    if(Array.isArray(d.cards)) out.cards=d.cards.filter(c=>c&&okId(c.id)&&c.name).map(c=>{const o={id:c.id,name:String(c.name).slice(0,40),fmt:/^[a-z0-9_]{1,20}$/.test(String(c.fmt||''))?String(c.fmt):'code_128',code:String(c.code||'').slice(0,300),mod:String(c.mod||''),createdAt:String(c.createdAt||'')};for(const k of ['pf','pb']) if(typeof c[k]==='string'&&c[k].length<2e6&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(c[k])) o[k]=c[k]; return o});
     if(d.links&&typeof d.links==='object'){out.links={};for(const [a,b] of Object.entries(d.links)) if(okId(a)&&okId(String(b))) out.links[a]=String(b)}
     const t=emptyTomb(), src=d.tomb&&typeof d.tomb==='object'?d.tomb:{};
     for(const k of Object.keys(t)) if(src[k]&&typeof src[k]==='object') for(const [id,v] of Object.entries(src[k])) if(okId(id)&&typeof v==='string') t[k][id]=v;
@@ -980,7 +980,7 @@ async function mergeProducts(fromId,toId){
     const nh={id:h.id,date:h.date,items}; if(h.label) nh.label=h.label; if(h.store) nh.store=h.store;
     await putHistory(nh); k++;
   }
-  const seenOpen=new Set(), nowM=nowIso(); setAllItems(allItems().map(i=>i.pid===fromId?{...i,pid:toId,name:to.name}:i).filter(i=>{if(i.checked)return true;const k=i.lid+'|'+i.pid;if(seenOpen.has(k)){if(i.lid!==S.cur)S.tomb.items[i.id]=nowM;return false}seenOpen.add(k);return true}));
+  const seenOpen=new Set(), nowM=nowIso(); setAllItems(allItems().map(i=>i.pid===fromId?(i.lid===S.cur?{...i,pid:toId,name:to.name}:{...i,pid:toId,name:to.name,mod:nowM}):i).filter(i=>{if(i.checked)return true;const k=i.lid+'|'+i.pid;if(seenOpen.has(k)){if(i.lid!==S.cur)S.tomb.items[i.id]=nowM;return false}seenOpen.add(k);return true}));
   saveItems(); clearUndo();
   S.templates.forEach(t=>{if((t.items||[]).some(i=>i.pid===fromId)){t.items=t.items.map(i=>i.pid===fromId?{...i,pid:toId,name:to.name}:i);saveTemplate(t)}});
   deleteProduct(fromId);
@@ -1637,7 +1637,7 @@ function renderCards(){
 
 /* --- tessera a tutto schermo --- */
 let cvLock=null, cvStage='code', cvId=null;
-async function lockCard(){try{if(navigator.wakeLock&&!cvLock){cvLock=await navigator.wakeLock.request('screen');cvLock.addEventListener('release',()=>{cvLock=null})}}catch(e){cvLock=null}}
+async function lockCard(){try{if(navigator.wakeLock&&!cvLock){const l=await navigator.wakeLock.request('screen');if($('#cardview').hidden||cvLock){l.release();return}cvLock=l;l.addEventListener('release',()=>{if(cvLock===l)cvLock=null})}}catch(e){cvLock=null}}
 function showCard(id){
   const c=cardById(id); if(!c) return;
   cvId=id; cvStage='code';
@@ -1743,9 +1743,12 @@ async function openScan(){
   try{det=await makeDetector()}catch(e){toast('Lettura dei codici non disponibile: scrivi il numero');return}
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
   catch(e){toast('Fotocamera non disponibile: serve il permesso');return}
+  if(scan){stream.getTracks().forEach(t=>t.stop());return}
+  scan={stream,busy:true,timer:0};
   const box=$('#scanview'); box.hidden=false;
   box.innerHTML=`<video playsinline muted autoplay></video><p class="scan-hint">Inquadra il codice a barre della tessera</p><button class="btn" data-act="scanStop">Annulla</button>`;
   const v=box.querySelector('video'); v.srcObject=stream; try{await v.play()}catch(e){}
+  if(!scan||scan.stream!==stream) return;
   scan={stream,busy:false,timer:setInterval(async()=>{
     if(!scan||scan.busy||v.readyState<2) return; scan.busy=true;
     try{const r=await det.detect(v); if(r&&r[0]&&scan){const res={code:r[0].rawValue,fmt:r[0].format};stopScan();applyScanned(res);return}}catch(e){}

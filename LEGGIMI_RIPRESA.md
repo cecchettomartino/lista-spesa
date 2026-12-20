@@ -49,13 +49,13 @@ PWA con `sw.js` (risposta dalla cache e aggiornamento in sottofondo; si vede all
 - Un telefono con la 1.0.0 che riceve un file 1.1.0 unisce tutte le liste in una sola: aggiornare entrambi.
 - Eliminare una tessera e poi ricaricare un vecchio backup la fa ricomparire.
 - Formati non disegnabili (Data Matrix, PDF417, Aztec, Codabar, UPC-E, Code 93): resta il numero e serve la foto.
-- Revisione Opus 1.1.0: vedi sezione 11.
+- Revisione Opus 1.1.0 fatta (4 bug corretti, vedi sezione 11). Rischi residui: telefoni con versioni diverse (aggiornare entrambi); il tasto indietro durante la scansione non chiude la fotocamera (si preme «Annulla»); tornando da secondo piano lo schermo non resta più acceso; backup più pesante con molte foto.
 
 ## 10. Test
-`node tests/test_app.js` (scambio file tra due telefoni) e `node tests/test_negozi_tessere.js` (migrazione, negozi, tessere con foto, backup, eliminazione negozio, file 1.0.0). Dipendenza: `playwright` (+ Chrome). Attesi: «Tutti i test superati» da entrambi. Porte 8766 e 8767.
+`node tests/test_app.js` (scambio file tra due telefoni) e `node tests/test_negozi_tessere.js` (migrazione, negozi, tessere con foto, backup, eliminazione negozio, file 1.0.0). Dipendenza: `playwright` (+ Chrome). Attesi: «Tutti i test superati» da entrambi (il secondo include 11 sezioni). Porte 8766 e 8767.
 
 ## 11. Storico tecnico
-- 1.1.0 (2026-12-20): negozi, tessere, formato file 3, versione nel titolo e nel menu. Funzioni nuove: blocco «negozi» e «tessere» in `index.html`, script `BC`. Revisione Opus: vedi sotto.
+- 1.1.0 (2026-12-20): negozi, tessere, formato file 3, versione nel titolo e nel menu. Funzioni nuove: blocco «negozi» e «tessere» in `index.html`, script `BC`. Revisione Opus: (1) `mergeProducts` non aggiornava `mod` delle voci degli altri negozi; (2) `fmt` tessera importato non validato (HTML injection in `renderCardEdit`), ora `/^[a-z0-9_]{1,20}$/`; (3) wake lock rilasciato se la tessera si chiude prima; (4) doppia fotocamera con due tocchi su Scansiona. Test nelle sezioni 8–11 del file test_negozi_tessere.js.
 
 ## 12. Stato e da fare
 - Da provare sul telefono: scansione fotocamera, lettura dello scanner del negozio.
