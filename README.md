@@ -1,6 +1,6 @@
 # Lista della Spesa
 
-Versione corrente: **1.0.0**
+Versione corrente: **1.1.0**
 
 Lista della spesa ordinata per corsie del supermercato, con archivio dei prodotti, storico delle spese e statistiche.
 È un'app web installabile (PWA): **funziona anche offline**, in modalità aereo, e **i dati restano solo nel browser del dispositivo**.
@@ -18,6 +18,8 @@ Questo repository contiene solo il codice: nessun prodotto, corsia personale o s
 - **Concludi spesa**: le voci prese vanno nello storico, quelle non trovate restano in lista.
 - **Vista solo lista**: caratteri grandi, schermo sempre acceso, solo le voci da spuntare.
 - **Annulla / Ripeti** su tutte le modifiche alla lista.
+- **Negozi**: ogni negozio ha la sua lista (es. il supermercato grande e quello veloce sotto casa). In alto nella lista il selettore **Negozio ▾** apre l'elenco: tocca un negozio per passarci, la matita per rinominarlo, collegargli una tessera o eliminarlo. Prodotti, corsie, modelli e storico sono in comune; lo storico indica il negozio. Le voci della versione 1.0.0 finiscono nel negozio «Principale».
+- **Tessere**: menu → **Tessere**. Una tessera ha un nome, un numero e un formato di codice (EAN-13, EAN-8, UPC-A, Code 128, Code 39, ITF, QR). Si inserisce **scansionando il codice con la fotocamera** (Chrome su Android), **leggendo il codice da una foto**, oppure **scrivendo il numero**: l'app disegna il codice a barre e mostra anche il numero. Formato «Automatico» lo sceglie dal numero; se alla cassa non viene letto, prova un altro formato. Come ripiego si può aggiungere la **foto** della tessera (fronte e retro). Con una tessera collegata al negozio, sulla lista compare il pulsante **Tessera**: schermo bianco, codice grande, schermo sempre acceso; con **Foto** si vede la foto, con la freccia indietro del telefono si torna alla lista.
 - **Impostazioni** per dispositivo: schermata iniziale, dimensione del testo, tema, opzioni della lista.
 
 ## 2. I dati
@@ -28,13 +30,16 @@ Tutto è salvato nel `localStorage` del browser, mai su un server. Il file di sa
 |---|---|
 | `aisles`, `aislesMod` | corsie in ordine e data dell'ultima modifica |
 | `products` | archivio prodotti (nome, corsia, quantità abituale, alias, pausa) |
-| `history` | spese concluse |
-| `items` | lista attuale |
+| `history` | spese concluse (con il negozio, `store`) |
+| `items` | voci in lista di tutti i negozi, ognuna con il negozio (`lid`) |
 | `templates` | modelli |
+| `stores` | negozi (nome, data di modifica) |
 | `tomb` | elementi eliminati di recente (servono alla sincronizzazione) |
 | `settings` | impostazioni dell'interfaccia |
 
-Ogni elemento modificato porta la data `mod`. I file delle versioni precedenti (`format: 1`) si caricano lo stesso.
+Ogni elemento modificato porta la data `mod`. I file delle versioni precedenti (`format: 1` e `2`) si caricano lo stesso: le voci senza negozio vanno nel «Principale».
+
+**Tessere**: stanno solo nel telefono (numeri nel `localStorage`, foto in IndexedDB). Entrano **solo** nel file di «Scarica backup» (campi `cards` e `links`, foto comprese) e **non** nel file di «Invia file» né nella sincronizzazione tra telefoni. Il backup con le tessere contiene i numeri delle tue tessere: conservalo con cura.
 
 > **Non caricare mai i file di salvataggio in questo repository.** Contengono i tuoi dati. Il `.gitignore` esclude `*.json` e `*.txt` per chi usa git, ma il caricamento dal sito di GitHub ("Add file → Upload files") **non** lo rispetta: lì carica solo i file elencati al punto 3.
 
@@ -60,10 +65,12 @@ Non c'è un server: i telefoni si scambiano il file.
 2. Telefono B: salva il file ricevuto, poi Storico → **Ricarica da file** → scegli il file → **Sincronizza**.
 3. Per allineare anche A, ripeti al contrario.
 
+Aggiornare **tutti e due** i telefoni alla 1.1.0 prima di scambiarsi i file: la 1.0.0 non conosce i negozi e metterebbe tutte le voci in un'unica lista.
+
 Regole dell'unione:
-- **lista**: voce per voce; se la stessa voce è stata cambiata su entrambi, vince la modifica più recente;
+- **lista**: voce per voce (di tutti i negozi); se la stessa voce è stata cambiata su entrambi, vince la modifica più recente;
 - **spese**: si sommano;
-- **prodotti, corsie, modelli**: vince la modifica più recente;
+- **prodotti, corsie, modelli, negozi**: vince la modifica più recente;
 - **eliminazioni**: ciò che è stato tolto da una parte (anche con "Concludi spesa") sparisce dall'altra, e un file vecchio non lo fa ricomparire.
 
 Conviene usare l'orologio del telefono impostato in automatico, perché l'ordine delle modifiche si basa sull'ora.
@@ -84,10 +91,14 @@ I dati nel telefono non vengono toccati dagli aggiornamenti. Prima di aggiorname
 npm i playwright
 node tests/test_app.js
 ```
-Il test usa dati di esempio inventati e simula due telefoni che si scambiano il file.
+```
+node tests/test_negozi_tessere.js
+```
+I test usano dati di esempio inventati. Il primo simula due telefoni che si scambiano il file; il secondo prova migrazione dalla 1.0.0, liste per negozio, tessere con foto, backup e scambio con negozi eliminati. La lettura con la fotocamera non si può provare nei test: va verificata a mano sul telefono.
 
 ## 8. Storico versioni
 
 | Versione | Data | Cosa |
 |---|---|---|
+| 1.1.0 | 2026-12-20 | **Negozi** (una lista per negozio, voci della 1.0.0 nel «Principale», storico per negozio, formato file 3) e **Tessere** (codice a barre/QR disegnato dal numero, scansione con la fotocamera, foto di ripiego, pulsante «Tessera» sulla lista, tessere solo nel backup scaricato). Va aggiornato anche l'altro telefono prima di scambiare file |
 | 1.0.0 | 2026-12-07 | Prima versione pubblica: PWA offline, dati solo nel dispositivo, scheletro senza dati personali, sincronizzazione tra telefoni con unione voce per voce ed eliminazioni ricordate, invio del file con la condivisione del telefono, impostazioni incluse nel file |

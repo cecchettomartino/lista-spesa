@@ -1,11 +1,11 @@
 /*
-  Lista della Spesa — service worker v1.0.0
+  Lista della Spesa — service worker v1.1.0
   Mette in cache i file dell'app per farla funzionare offline (anche in modalità aereo).
   Strategia: risponde subito dalla cache e intanto scarica la versione aggiornata,
   che si vede alla riapertura successiva.
   Non tocca i dati dell'utente, che stanno nel localStorage del browser.
 */
-const CACHE = 'lista-spesa-v1.0.0';
+const CACHE = 'lista-spesa-v1.1.0';
 const FILE_APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', evento => {

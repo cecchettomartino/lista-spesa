@@ -21,7 +21,7 @@ const esempio = {
 const fail = m => { console.error('FALLITO:', m); process.exitCode = 1; };
 (async () => {
   const fx = path.join(TMP, 'esempio.json'); fs.writeFileSync(fx, JSON.stringify(esempio));
-  const b = await chromium.launch(); const errori = [];
+  const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}); const errori = [];
   const telefono = async () => { const c = await b.newContext({ acceptDownloads: true, viewport: { width: 400, height: 1400 } }); const pg = await c.newPage(); pg.on('pageerror', e => errori.push(e.message)); await pg.goto('http://localhost:8766/'); return pg; };
   const stato = pg => pg.evaluate(() => JSON.parse(localStorage.getItem('spesa-local-v1') || 'null'));
   const carica = async (pg, f) => { await pg.setInputFiles('#impFile', f); await pg.click('[data-act="impApply"][data-v="sync"]'); await pg.waitForTimeout(150); };
