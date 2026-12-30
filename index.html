@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>Lista della Spesa 1.1.1</title>
+<title>Lista della Spesa 1.1.2</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: colonna unica mobile-first; corsie come cartelli numerati, barra schede fissa in basso */
@@ -141,6 +141,7 @@ textarea.share{width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;co
 body.shop{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 body.shop .toast{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 body.shop .item{min-height:62px}
+.item.flash{outline:3px solid var(--tag);outline-offset:1px}
 body.shop .nm strong{font-size:21px}
 body.shop .nm small{font-size:16px}
 body.shop .box{width:32px;height:32px}
@@ -403,7 +404,7 @@ const GRIP='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
 const S={aisles:[],products:{},history:[],items:[],tab:'lista',q:'',pq:'',psort:'freq',hideDone:false,confirmEnd:false,showPaused:false,shop:false,templates:[],tplEdit:null,ready:{a:0,p:0,h:0,c:0}};
-const APP_VERSION='1.1.1';
+const APP_VERSION='1.1.2';
 let db=null, local=true;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -555,10 +556,13 @@ function parseQtyNote(note){
   if(m) return {qty:Math.max(1,parseInt(m[1],10)),unit:'',note:t.replace(m[0],' ').replace(/^[\s,;.·-]+|[\s,;.·-]+$/g,'').replace(/\s{2,}/g,' ')};
   return null;
 }
+const MEASURES=['kg','etti','g','l'];
+/* Quando si riaggiunge un prodotto i pezzi (e confezioni, bottiglie…) ripartono da 1; pesi e volumi restano gli ultimi usati. */
+const freshQty=(qty,unit)=>({qty:MEASURES.includes(unit)?qty||1:1,unit:unit||''});
 function usualQty(pid){
   const p=S.products[pid];
-  if(p&&p.lastQty) return {qty:p.lastQty,unit:p.lastUnit||''};
-  for(const h of S.history){const l=(h.items||[]).find(i=>i.pid===pid); if(l) return {qty:l.qty||1,unit:l.unit||''}}
+  if(p&&p.lastQty) return freshQty(p.lastQty,p.lastUnit);
+  for(const h of S.history){const l=(h.items||[]).find(i=>i.pid===pid); if(l) return freshQty(l.qty,l.unit)}
   return {qty:1,unit:''};
 }
 function rememberQty(pid,qty,unit){
@@ -591,9 +595,9 @@ function backupCard(){
   const n=S.history.length, k=S.items.length;
   return `<div class="card backup"><h3>Sincronizza e backup</h3>
     <p>I dati stanno solo su questo telefono. Per allinearlo con un altro: <b>Invia</b> il file da qui (anche su WhatsApp), sull'altro telefono <b>Ricarica da file</b> → <b>Sincronizza</b>, e fatti rimandare il suo.</p>
-    <p class="meta">Le <b>tessere</b> (con le foto) stanno solo in «Scarica backup»: il file inviato non le contiene.</p>
+    <p class="meta">Le <b>tessere</b> (con le foto) stanno solo nel backup salvato: il file inviato non le contiene.</p>
     <p class="meta">${syncLine()}</p>
-    <div class="row"><button class="btn small" data-act="shareAll">Invia file (WhatsApp…)</button><button class="btn small ghost" data-act="expAll">Scarica backup</button></div>
+    <div class="row"><button class="btn small" data-act="shareAll">Invia file (WhatsApp…)</button>${window.showSaveFilePicker?'<button class="btn small" data-act="saveIn">📁 Salva backup in…</button>':''}${needDownload()?'<button class="btn small ghost" data-act="expAll">Scarica backup</button>':''}</div>
     <div class="row"><button class="btn small ghost" data-act="impFile" ${importing?'disabled':''}>Ricarica da file…</button><button class="btn small ghost" data-act="impPaste" ${importing?'disabled':''}>Incolla testo…</button></div>
     <details><summary class="sub" style="cursor:pointer">Altri formati</summary><div class="row" style="margin-top:8px"><button class="btn small ghost" data-act="expHist">Solo storico</button><button class="btn small ghost" data-act="expList">Solo lista (${k} voci)</button><button class="btn small ghost" data-act="expCSV">Storico in CSV</button></div></details></div>`;
 }
@@ -624,6 +628,29 @@ async function saveFile(name,obj){
     const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setSyncMeta({exportedAt:nowIso()});
     setTimeout(()=>URL.revokeObjectURL(url),3000);toast('File scaricato: '+name);
   }catch(e){showText(name,text)}
+}
+/* "Salva backup in…": cartella e nome li sceglie l'utente; la finestra riparte dall'ultimo file salvato (se il telefono lo permette). */
+const BK_KEY='backup:handle';
+let bkHandle=null, bkBusy=false, bkFailed=false;
+photoGet(BK_KEY).then(h=>{if(h&&!bkHandle)bkHandle=h});
+const needDownload=()=>!window.showSaveFilePicker||bkFailed;
+async function saveBackupIn(){
+  if(bkBusy) return;
+  bkBusy=true;
+  let w=null;
+  const opts={id:'backup-spesa',suggestedName:'spesa-'+(SET.device?slug(SET.device)+'-':'')+dayStamp()+'.json',types:[{description:'Backup della lista della spesa',accept:{'application/json':['.json']}}]};
+  try{
+    let file;
+    try{file=await window.showSaveFilePicker(bkHandle?{...opts,startIn:bkHandle}:opts)}
+    catch(e){ if(!bkHandle||e.name==='AbortError') throw e; bkHandle=null; file=await window.showSaveFilePicker(opts) }
+    const text=JSON.stringify(await exportAllWithCards(),null,2);
+    w=await file.createWritable(); await w.write(text); await w.close();
+    bkHandle=file; photoPut(BK_KEY,file).catch(()=>{});
+    bkFailed=false; setSyncMeta({exportedAt:nowIso()}); render(); toast('Backup salvato: '+file.name);
+  }catch(e){
+    if(w) w.abort().catch(()=>{});
+    if(e.name!=='AbortError'||w){bkFailed=true; render(); toast('Salvataggio non riuscito: usa «Scarica backup»')}
+  }finally{bkBusy=false}
 }
 /* Invia il salvataggio completo con la condivisione del telefono (WhatsApp, email…).
    Android accetta in condivisione i .txt ma non i .json: il contenuto è lo stesso. */
@@ -1278,9 +1305,10 @@ function renderSettings(){
     </div>
     <p class="sectiontitle">Informazioni</p>
     <div class="setgroup">${setRow('Nome di questo telefono','Compare nel nome dei file che invii, così sai da chi arrivano',`<input id="set-device" value="${esc(SET.device)}" placeholder="es. Telefono A" maxlength="24" style="font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;width:10em">`)}
-      ${setRow('Dati','Solo su questo telefono, nella memoria del browser. Nessun server. Per spostarli o condividerli usa «Sincronizza e backup» nello Storico.','')}
+      ${setRow('Dati','Solo su questo telefono, nella memoria del browser. Nessun server. Per salvarli o spostarli usa «Sincronizza e backup» qui sotto.','')}
       ${setRow('Versione',`Lista della Spesa ${APP_VERSION}`,'')}
-      ${setRow('Ripristina impostazioni','Torna ai valori iniziali su questo dispositivo','<button class="btn small ghost" data-act="setReset">Ripristina</button>')}</div>`;
+      ${setRow('Ripristina impostazioni','Torna ai valori iniziali su questo dispositivo','<button class="btn small ghost" data-act="setReset">Ripristina</button>')}</div>
+    ${backupCard()}`;
 }
 
 /* ---------- menu laterale ---------- */
@@ -1350,6 +1378,14 @@ function addToList(pid,opts={}){
   if(pq_||opts.remember) rememberQty(pid,qty,unit);
   const p=S.products[pid]; if(p&&p.paused){saveProduct({...p,paused:false});toast(p.name+' riattivato e aggiunto')}
   saveItems();return true;
+}
+/* Porta la lista sulla voce appena inserita e la evidenzia, per controllare corsia e quantità. */
+function revealItem(pid){
+  const it=S.items.find(i=>i.pid===pid&&!i.checked); if(!it) return;
+  const el=document.querySelector(`#main [data-act="toggle"][data-id="${CSS.escape(it.id)}"]`); if(!el) return;
+  if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); // chiude la tastiera
+  const row=el.closest('.item'); row.scrollIntoView({block:'center'});
+  row.classList.add('flash'); setTimeout(()=>row.classList.remove('flash'),2500);
 }
 function createProduct(name,aisle){
   name=name.trim(); if(!name)return null;
@@ -1897,14 +1933,15 @@ document.addEventListener('click',e=>{
   if(a==='redo'){redo();return}
   if(handleNew(a,el,id)) return;
   const before=cloneItems();
+  let reveal=null;
   switch(a){
     case 'toggle':{const it=S.items.find(i=>i.id===id);if(it){it.checked=!it.checked;saveItems();render()}break}
     case 'hideDone':S.hideDone=!S.hideDone;render();break;
     case 'tab':goTo(el.dataset.v);break;
-    case 'pick':{if(addToList(id)){toast(S.products[id].name+' aggiunto')}S.q='';render();$('#q')&&$('#q').focus();break}
+    case 'pick':{if(addToList(id)){toast(S.products[id].name+' aggiunto')}S.q='';render();reveal=id;break}
     case 'create':openCreate(S.q.trim());break;
     case 'doCreate':{const nm=$('#c-name').value.trim();if(!nm){toast('Scrivi il nome del prodotto');break}
-      const pid=createProduct(nm,$('#c-aisle').value);addToList(pid,{note:$('#c-note').value.trim()});S.q='';closeSheet();render();toast(nm+' creato e aggiunto');break}
+      const pid=createProduct(nm,$('#c-aisle').value);addToList(pid,{note:$('#c-note').value.trim()});S.q='';closeSheet();render();toast(nm+' creato e aggiunto');reveal=pid;break}
     case 'editItem':openItem(id);break;
     case 'sortOpen':closeDrawer();openSort();break;
     case 'sortSave':{let k=0;document.querySelectorAll('[data-sortp]').forEach(sel=>{const p=S.products[sel.dataset.sortp];if(!p)return;const v=sel.value;
@@ -1952,6 +1989,7 @@ document.addEventListener('click',e=>{
     case 'shopEnter':closeSheet();location.hash=SHOP_HASH;break;
     case 'shopExit':location.hash='';break;
     case 'expAll':exportAllWithCards().then(o=>saveFile('spesa-'+(SET.device?slug(SET.device)+'-':'')+dayStamp()+'.json',o));break;
+    case 'saveIn':saveBackupIn();break;
     case 'shareAll':shareAll();break;
     case 'expHist':saveFile('spesa-storico-'+dayStamp()+'.json',exportHistory());break;
     case 'expList':saveFile('spesa-lista-'+dayStamp()+'.json',exportList());break;
@@ -1982,7 +2020,7 @@ document.addEventListener('click',e=>{
       saveProduct({...p,name:nm,aisle:$('#p-aisle').value,aliases:al});allItems().forEach(i=>{if(i.pid===id)i.name=nm});closeSheet();render();break}
     case 'delProduct':$('#p-confirm').innerHTML=`<div class="card"><p>Elimino «${esc(S.products[id].name)}» dall'archivio? Lo storico resta.</p><div class="row"><button class="btn small danger" data-act="delProductYes" data-id="${id}">Sì, elimina</button></div></div>`;break;
     case 'delProductYes':S.other.forEach(i=>{if(i.pid===id)S.tomb.items[i.id]=nowIso()});S.other=S.other.filter(i=>i.pid!==id);S.items=S.items.filter(i=>i.pid!==id);deleteProduct(id);saveItems();closeSheet();render();break;
-    case 'reuse':{const h=S.history.find(x=>x.id===id);let k=0;(h.items||[]).forEach(it=>{if(S.products[it.pid]&&!inList(it.pid)){addToList(it.pid,{note:it.note,qty:it.qty,unit:it.unit||''});k++}});toast(k+' prodotti rimessi in lista');break}
+    case 'reuse':{const h=S.history.find(x=>x.id===id);let k=0;(h.items||[]).forEach(it=>{if(S.products[it.pid]&&!inList(it.pid)){addToList(it.pid,{note:it.note,...freshQty(it.qty,it.unit)});k++}});toast(k+' prodotti rimessi in lista');break}
     case 'delHist':{if(el.dataset.sure){deleteHistory(id)}else{el.dataset.sure='1';el.textContent='Conferma eliminazione'}break}
     case 'mvA':{const i=S.aisles.findIndex(x=>x.id===id),j=i+(+el.dataset.v);if(j<0||j>=S.aisles.length)break;[S.aisles[i],S.aisles[j]]=[S.aisles[j],S.aisles[i]];saveAisles();render();break}
     case 'delA':{const used=Object.values(S.products).filter(p=>p.aisle===id).length;
@@ -1992,6 +2030,7 @@ document.addEventListener('click',e=>{
     case 'addA':{const inp=$('#newAisle');const v=inp.value.trim();if(!v)break;S.aisles.push({id:slug(v)+'-'+uid().slice(-3),name:v});saveAisles();render();break}
   }
   if(a!=='endYes'&&a!=='endMerge'&&a!=='mergeYes'){const label=recordUndo(before); if(label){if(a!=='qInc'&&a!=='qDec'&&SET.undoToast)toast(label,'undo','Annulla'); if(S.tab==='lista') render()}}
+  if(reveal) revealItem(reveal); // dopo l'ultimo ridisegno
 });
 
 /* ---------- avvio ---------- */

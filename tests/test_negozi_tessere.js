@@ -29,7 +29,7 @@ const vecchio = {
   const errori = [];
   const telefono = async (init) => {
     const c = await b.newContext({ acceptDownloads: true, viewport: { width: 400, height: 1400 } });
-    const pg = await c.newPage(); pg.on('pageerror', e => errori.push(e.message));
+    const pg = await c.newPage(); await pg.addInitScript(() => { delete window.showSaveFilePicker; }); pg.on('pageerror', e => errori.push(e.message));
     if (init) await pg.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v) }, ['spesa-local-v1', JSON.stringify(init)]);
     await pg.goto('http://localhost:8767/'); return pg;
   };
