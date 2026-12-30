@@ -1,7 +1,7 @@
 # Lista della Spesa — LEGGIMI per riprendere il lavoro (per Claude)
 
 - App: Lista della Spesa (PWA offline, un solo `index.html`, JavaScript puro)
-- **Versione codice: 1.1.2** · **Ultimo zip completo: v1.1.0** · data: 2026-12-20
+- **Versione codice: 1.1.3** · **Ultimo zip completo: v1.1.0** · data: 2026-12-20
 - File: `index.html`, `sw.js`, `manifest.webmanifest`, 3 icone, `tests/test_app.js`, `tests/test_negozi_tessere.js`, `README.md`, questo file.
 - Repository pubblico `cecchettomartino/lista-spesa` (GitHub Pages dal branch `main`).
 
@@ -64,3 +64,4 @@ PWA con `sw.js` (risposta dalla cache e aggiornamento in sottofondo; si vede all
 ### Diario delle consegne leggere
 - 2026-12-20 · 1.1.1 · tessera a tutto schermo trascinabile in verticale (pointer events su `#cv-area`, ritorno al centro al rilascio, limiti: sotto l'intestazione e fondo schermo) · decisione di Martino: come Google Wallet, per lettori fissi e bassi · da provare sul telefono (gesto col dito vero); revisione Opus saltata (solo interfaccia, nessun dato toccato).
 - 2026-12-30 · 1.1.2 · «Salva backup in…» come nel Correttore (card anche in Impostazioni; ultimo file ricordato in IndexedDB `backup:handle` e passato come `startIn`; «Scarica backup» solo se il selettore manca o fallisce); pezzi a 1 quando si riaggiunge (kg/etti/g/l restano; i modelli tengono le loro quantità); dopo ricerca/crea la lista scorre sulla voce · test `tests/test_v112.js` · da provare sul telefono con cartella Drive; revisione Opus saltata (formato del backup invariato).
+- 2026-12-30 · 1.1.3 · cronometro spesa (`spesa-timer-v1`, per telefono), si ferma con «Concludi spesa», durata in `history[].secs` (facoltativo, nei file di scambio; oltre 6 ore non salvato); tocco mentre corre → «Azzera» · test in `tests/test_v112.js` · revisione Opus saltata.

@@ -58,6 +58,21 @@ const dati = { aisles: [{ id: 'x1', name: 'Uno' }, { id: 'x2', name: 'Due' }], p
   await pg.evaluate(() => window.annulla = true); await pg.click('[data-act="saveIn"]'); await pg.waitForTimeout(200);
   assert.strictEqual(await pg.$('[data-act="expAll"]'), null, 'annullare non è un errore');
   await vai('impostazioni'); assert(await pg.$('[data-act="saveIn"]'), 'manca in Impostazioni');
+  // cronometro
+  await vai('lista'); await pg.click('.timer');
+  await pg.evaluate(() => localStorage.setItem('spesa-timer-v1', String(Date.now() - 32 * 60000)));
+  await pg.fill('#q', 'Latte'); await pg.click('#res .res:not(.create)');
+  assert((await pg.textContent('.timer')).includes('32:'), 'il cronometro non conta');
+  await pg.click('.timer'); assert(await pg.$('#toast [data-act="timerReset"]'), 'manca Azzera');
+  await pg.screenshot({ path: '/tmp/timer.png' });
+  await pg.click('.chk >> nth=0'); await pg.click('[data-act="end"]'); await pg.click('[data-act="endYes"]');
+  const ultima = await pg.evaluate(() => JSON.parse(localStorage.getItem('spesa-local-v1')).history[0]);
+  assert(ultima.secs >= 1920 && ultima.secs < 1980, 'durata non salvata'); assert((await pg.textContent('.timer')).includes('Avvia'));
+  await vai('storico'); assert((await pg.textContent('#main')).includes('32 min'));
+  await pg.evaluate(() => window.annulla = false); await pg.click('[data-act="saveIn"]'); await pg.waitForFunction(() => window.salvati.length === 3);
+  assert(JSON.parse(await pg.evaluate(() => window.salvati[2])).history.some(h => h.secs >= 1920));
+  await pg.setViewportSize({ width: 360, height: 700 }); await vai('lista');
+  assert(await pg.evaluate(() => document.documentElement.scrollWidth <= 360), 'intestazione troppo larga');
   assert.deepStrictEqual(errori, []);
   console.log('Tutti i test superati'); await b.close(); srv.close();
 })().catch(e => { console.error('FALLITO:', e.message); process.exit(1); });

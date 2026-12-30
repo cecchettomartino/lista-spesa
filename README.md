@@ -1,6 +1,6 @@
 # Lista della Spesa
 
-Versione corrente: **1.1.2**
+Versione corrente: **1.1.3**
 
 Lista della spesa ordinata per corsie del supermercato, con archivio dei prodotti, storico delle spese e statistiche.
 È un'app web installabile (PWA): **funziona anche offline**, in modalità aereo, e **i dati restano solo nel browser del dispositivo**.
@@ -100,6 +100,7 @@ I test usano dati di esempio inventati. Il primo simula due telefoni che si scam
 
 | Versione | Data | Cosa |
 |---|---|---|
+| 1.1.3 | 2026-12-30 | Piccolo cronometro in testa alla lista: un tocco lo avvia, «Concludi spesa» lo ferma e il tempo resta nello Storico |
 | 1.1.2 | 2026-12-30 | «Salva backup in…» (scelta di cartella e nome); riaggiungendo un prodotto i pezzi ripartono da 1 (pesi e volumi restano); dopo l'inserimento la lista va sulla voce e la evidenzia |
 | 1.1.1 | 2026-12-20 | La tessera a tutto schermo si trascina con il dito in su e in giù (per avvicinare il codice al lettore fisso) e al rilascio torna al centro |
 | 1.1.0 | 2026-12-20 | **Negozi** (una lista per negozio, voci della 1.0.0 nel «Principale», storico per negozio, formato file 3) e **Tessere** (codice a barre/QR disegnato dal numero, scansione con la fotocamera, foto di ripiego, pulsante «Tessera» sulla lista, tessere solo nel backup scaricato). Va aggiornato anche l'altro telefono prima di scambiare file |

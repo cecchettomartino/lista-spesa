@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>Lista della Spesa 1.1.2</title>
+<title>Lista della Spesa 1.1.3</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: colonna unica mobile-first; corsie come cartelli numerati, barra schede fissa in basso */
@@ -141,6 +141,7 @@ textarea.share{width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;co
 body.shop{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 body.shop .toast{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 body.shop .item{min-height:62px}
+.timer{font:inherit;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 8px;white-space:nowrap;margin-left:auto}
 .item.flash{outline:3px solid var(--tag);outline-offset:1px}
 body.shop .nm strong{font-size:21px}
 body.shop .nm small{font-size:16px}
@@ -404,7 +405,7 @@ const GRIP='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
 const S={aisles:[],products:{},history:[],items:[],tab:'lista',q:'',pq:'',psort:'freq',hideDone:false,confirmEnd:false,showPaused:false,shop:false,templates:[],tplEdit:null,ready:{a:0,p:0,h:0,c:0}};
-const APP_VERSION='1.1.2';
+const APP_VERSION='1.1.3';
 let db=null, local=true;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -604,7 +605,7 @@ function backupCard(){
 function aislesOut(){return S.aisles.map(a=>({id:a.id,name:a.name}))}
 function productsOut(ids){return Object.values(S.products).filter(p=>!ids||ids.has(p.id)).map(p=>{const o={id:p.id,name:p.name,aisle:p.aisle};if(p.paused)o.paused=true;if(p.lastQty){o.lastQty=p.lastQty;o.lastUnit=p.lastUnit||''}if(p.aliases&&p.aliases.length)o.aliases=p.aliases;if(p.mod)o.mod=p.mod;if(p.createdAt)o.createdAt=p.createdAt;return o})}
 const lineOut=i=>{const o={pid:i.pid,name:S.products[i.pid]?.name||i.name||'',note:i.note||'',qty:i.qty||1};if(i.unit)o.unit=i.unit;return o};
-const historyOut=()=>S.history.map(h=>{const o={id:h.id,date:h.date,label:h.label||'',items:(h.items||[]).map(lineOut)};if(h.mod)o.mod=h.mod;if(h.store)o.store=h.store;return o});
+const historyOut=()=>S.history.map(h=>{const o={id:h.id,date:h.date,label:h.label||'',items:(h.items||[]).map(lineOut)};if(h.mod)o.mod=h.mod;if(h.store)o.store=h.store;if(h.secs)o.secs=h.secs;return o});
 const itemsOut=all=>(all?allItems():S.items).map(i=>{const o={...lineOut(i),id:i.id,checked:!!i.checked,mod:i.mod||''};if(all)o.lid=i.lid;return o});
 function exportHistory(){
   return {app:FMT,kind:'storico',format:1,exportedAt:new Date().toISOString(),aisles:aislesOut(),products:productsOut(),
@@ -691,7 +692,7 @@ function parseImport(text){
   if(!d||d.app!==FMT||!['storico','lista','completo'].includes(d.kind)) throw new Error('Questo file non viene da «Scarica tutto», «Solo storico» o «Solo lista».');
   const out={kind:d.kind,exportedAt:d.exportedAt||'',source:String(d.source||''),aisles:cleanAisles(d.aisles),products:cleanProducts(d.products)};
   if(d.kind!=='lista') out.history=(Array.isArray(d.history)?d.history:[]).filter(h=>h&&okId(h.id)&&Array.isArray(h.items))
-    .map(h=>({id:h.id,date:String(h.date||new Date().toISOString()),label:String(h.label||''),mod:String(h.mod||''),items:h.items.filter(i=>i&&i.pid).map(cleanLine),store:okId(h.store)?h.store:''}));
+    .map(h=>({id:h.id,date:String(h.date||new Date().toISOString()),label:String(h.label||''),mod:String(h.mod||''),items:h.items.filter(i=>i&&i.pid).map(cleanLine),store:okId(h.store)?h.store:'',...(h.secs>0?{secs:Math.round(+h.secs)||0}:{})}));
   if(d.kind==='completo') out.templates=(Array.isArray(d.templates)?d.templates:[]).filter(t=>t&&okId(t.id)&&t.name&&Array.isArray(t.items)).map(t=>({id:t.id,name:String(t.name),createdAt:String(t.createdAt||''),mod:String(t.mod||''),items:t.items.filter(i=>i&&i.pid).map(cleanLine)}));
   if(d.kind!=='storico') out.items=(Array.isArray(d.items)?d.items:[]).filter(i=>i&&i.pid).map(i=>({...cleanLine(i),id:okId(String(i.id||''))?String(i.id):uid(),checked:!!i.checked,mod:String(i.mod||''),lid:okId(i.lid)?i.lid:MAIN}));
   if(d.kind==='completo'){
@@ -960,6 +961,7 @@ async function mergeIntoHistory(hid,lines){
   const have=new Set((h.items||[]).map(i=>i.pid));
   const merged={id:h.id,date:h.date,label:h.label||'',items:(h.items||[]).concat(lines.filter(l=>!have.has(l.pid)))};
   if(!merged.label) delete merged.label;
+  if(h.secs) merged.secs=h.secs;
   merged.mod=nowIso(); Object.assign(h,merged); saveLocal(); return lines.filter(l=>!have.has(l.pid)).length
   await db.collection('history').doc(h.id).set(merged);
   return lines.filter(l=>!have.has(l.pid)).length;
@@ -1476,6 +1478,16 @@ function render(){
   const tr=$('#top .titlerow'); if(tr&&!tr.querySelector('.burger')) tr.insertAdjacentHTML('afterbegin',BURGER);
 }
 
+/* Cronometro della spesa: solo su questo telefono; resta acceso anche se l'app si chiude. */
+const TKEY='spesa-timer-v1', TMAX=6*3600; // oltre 6 ore è stato dimenticato acceso: non si salva
+const timerStart=()=>{try{return +localStorage.getItem(TKEY)||0}catch(e){return 0}};
+const timerSecs=()=>{const t=timerStart();return t?Math.max(0,Math.floor((Date.now()-t)/1000)):0};
+const clock=s=>(s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0'):Math.floor(s/60))+':'+String(s%60).padStart(2,'0');
+const mins=s=>Math.max(1,Math.round(s/60))+' min';
+const timerLabel=()=>'⏱ '+(timerStart()?clock(timerSecs()):'Avvia');
+const timerBtn=()=>`<button class="timer" data-act="timer" aria-label="Cronometro della spesa">${timerLabel()}</button>`;
+function timerStop(){const s=timerSecs();try{localStorage.removeItem(TKEY)}catch(e){} return s>0&&s<=TMAX?s:0}
+setInterval(()=>{const b=document.querySelector('#top .timer'); if(b&&timerStart()) b.textContent=timerLabel()},1000);
 function renderList(){
   const tot=S.items.length,done=S.items.filter(i=>i.checked).length;
   const focused=document.activeElement&&document.activeElement.id==='q';
@@ -1580,7 +1592,7 @@ function renderHistory(){
   if(!n) html+=`<div class="empty"><strong>Ancora nessuna spesa salvata</strong><span>Quando premi «Concludi spesa», i prodotti presi finiscono qui.</span></div>`;
   html+='<div class="hist">';
   for(const h of S.history){
-    html+=`<details class="card hcard"><summary><span><strong>${esc(fmtDate(h.date))}</strong>${h.label?` <span class="pill">${esc(h.label)}</span>`:''}${S.stores.length>1&&storeName(h.store||MAIN)?` <span class="pill">${esc(storeName(h.store||MAIN))}</span>`:''}</span><span class="freq">${(h.items||[]).length} prodotti</span></summary>
+    html+=`<details class="card hcard"><summary><span><strong>${esc(fmtDate(h.date))}</strong>${h.label?` <span class="pill">${esc(h.label)}</span>`:''}${S.stores.length>1&&storeName(h.store||MAIN)?` <span class="pill">${esc(storeName(h.store||MAIN))}</span>`:''}</span><span class="freq">${(h.items||[]).length} prodotti${h.secs?' · '+mins(h.secs):''}</span></summary>
       <ul>${(h.items||[]).map(it=>`<li>${esc(S.products[it.pid]?.name||it.name)}${qtyLabel(it)?` ${esc(qtyLabel(it))}`:''}${it.note?` <small>${esc(it.note)}</small>`:''}</li>`).join('')}</ul>
       <div class="row" style="margin-top:8px"><button class="btn small" data-act="reuse" data-id="${h.id}">Rimetti in lista</button><button class="btn small ghost" data-act="tplFromHist" data-id="${h.id}">Crea modello</button><button class="btn small danger" data-act="delHist" data-id="${h.id}">Elimina</button></div></details>`;
   }
@@ -1642,7 +1654,7 @@ const PENCIL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const XICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function storeBar(){
   const c=storeCard(S.cur);
-  return `<div class="storebar"><button class="chip" data-act="storePick" aria-haspopup="dialog" aria-label="Cambia negozio">Negozio: <b>${esc(curStore().name)}</b> ▾</button>${c?`<button class="btn small" data-act="cardShow" data-id="${c.id}">Tessera</button>`:''}</div>`;
+  return `<div class="storebar"><button class="chip" data-act="storePick" aria-haspopup="dialog" aria-label="Cambia negozio">Negozio: <b>${esc(curStore().name)}</b> ▾</button>${c?`<button class="btn small" data-act="cardShow" data-id="${c.id}">Tessera</button>`:''}${timerBtn()}</div>`;
 }
 function openStores(){
   const cnt=id=>allItems().filter(i=>i.lid===id&&!i.checked).length;
@@ -1990,6 +2002,8 @@ document.addEventListener('click',e=>{
     case 'shopExit':location.hash='';break;
     case 'expAll':exportAllWithCards().then(o=>saveFile('spesa-'+(SET.device?slug(SET.device)+'-':'')+dayStamp()+'.json',o));break;
     case 'saveIn':saveBackupIn();break;
+    case 'timer':{ if(!timerStart()){try{localStorage.setItem(TKEY,String(Date.now()))}catch(e){} render()} else toast('Azzero il cronometro?','timerReset','Azzera'); break}
+    case 'timerReset':timerStop();$('#toast').hidden=true;render();break;
     case 'shareAll':shareAll();break;
     case 'expHist':saveFile('spesa-storico-'+dayStamp()+'.json',exportHistory());break;
     case 'expList':saveFile('spesa-lista-'+dayStamp()+'.json',exportList());break;
@@ -2000,12 +2014,13 @@ document.addEventListener('click',e=>{
     case 'copyExp':copyExp();break;
     case 'endNo':S.confirmEnd=false;render();break;
     case 'endMerge':{const done=S.items.filter(i=>i.checked);if(!done.length)break;el.disabled=true;
-      mergeIntoHistory(id,done.map(lineOut)).then(k=>{S.items=S.items.filter(i=>!i.checked);clearUndo();S.confirmEnd=false;saveItems();render();toast(k+' prodotti aggiunti alla spesa già salvata')})
+      mergeIntoHistory(id,done.map(lineOut)).then(k=>{const secs=timerStop(), prima=S.history.find(x=>x.id===id); if(secs&&prima){prima.secs=(prima.secs||0)+secs;prima.mod=nowIso();saveLocal()}S.items=S.items.filter(i=>!i.checked);clearUndo();S.confirmEnd=false;saveItems();render();toast(k+' prodotti aggiunti alla spesa già salvata')})
         .catch(()=>{el.disabled=false;toast('Non sono riuscito ad aggiornare la spesa: riprova')});break}
     case 'endYes':{const done=S.items.filter(i=>i.checked);if(!done.length)break;
       const h={id:'h'+uid(),date:new Date().toISOString(),items:done.map(lineOut),store:S.cur};
+      const secs=timerSecs(); if(secs>0&&secs<=TMAX) h.secs=secs;
       el.disabled=true;
-      addHistory(h).then(()=>{S.items=S.items.filter(i=>!i.checked);clearUndo();S.confirmEnd=false;saveItems();render();toast('Spesa salvata nello storico')})
+      addHistory(h).then(()=>{S.items=S.items.filter(i=>!i.checked);clearUndo();S.confirmEnd=false;saveItems();timerStop();render();toast('Spesa salvata nello storico'+(h.secs?' · '+mins(h.secs):''))})
         .catch(()=>{el.disabled=false;toast('Non sono riuscito a salvare la spesa: riprova')});break}
     case 'suggest':{const sug=suggested();sug.forEach(pid=>addToList(pid));toast(sug.length+' prodotti aggiunti');S.tab='lista';render();break}
     case 'psort':S.psort=el.dataset.v;render();break;
